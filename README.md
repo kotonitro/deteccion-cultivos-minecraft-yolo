@@ -33,6 +33,7 @@ El proyecto tiene dos partes:
 - [Ultralytics](https://pypi.org/project/ultralytics/): carga del modelo YOLOv8 e inferencia. Instala también PyTorch, NumPy y las demás dependencias.
 - [OpenCV](https://pypi.org/project/opencv-python/) (`opencv-python`): lectura de imágenes y videos, dibujo de las detecciones, guardado y visualización.
 - `argparse`, `csv` y `pathlib`: biblioteca estándar de Python (argumentos, CSV de detecciones y rutas).
+- *(Opcional, solo para `experimentos/`)* [SAHI](https://pypi.org/project/sahi/): inferencia por cortes. No hace falta para `inference.py`.
 
 Versiones con las que se probó: Python 3.12, ultralytics 8.4.215, opencv-python 5.0.0, torch 2.9.1.
 
@@ -77,7 +78,7 @@ pip install -r requirements.txt
 ├── resultados/               # Salida de inference.py
 │   ├── *_pred.jpg            #   imágenes anotadas con OpenCV
 │   └── detecciones.csv       #   clase, confianza y caja de cada detección
-├── experimentos/             # SAHI y XAI (EigenCAM): scripts y resultados
+├── experimentos/             # Experimento adicional (no usado en el pipeline): SAHI y XAI/EigenCAM
 └── entrenamiento/            # Material del Avance 3
     ├── entrenar.py           #   lanzador de Ultralytics (desactiva MIOpen en GPUs AMD)
     ├── preparar_dataset.py   #   genera data.yaml y cuenta instancias por clase
@@ -158,9 +159,12 @@ Las imágenes de `datos_prueba/` se capturaron después del entrenamiento y **no
 
 **Cómo se podría mejorar:** agregar al dataset capturas de noche y de cultivos lejanos, conseguir más ejemplos de `trigo_inicial` y `trigo_listo` (las clases con menos datos), y subir la *augmentation* de brillo (`hsv_v`) manteniendo `hsv_h=0`, para no cambiar el tono, que es lo que distingue las etapas.
 
-## Experimento: SAHI y XAI (rama `experimento-sahi-xai`)
+## Experimento adicional: SAHI y XAI
 
-Se probaron dos técnicas para atacar los fallos de la sección anterior. Los scripts están en `experimentos/`:
+> **Esto es solo un experimento: no forma parte del pipeline principal.** `inference.py` y los resultados de arriba usan la inferencia estándar.
+> SAHI no mejoró las métricas en el test, así que no se adoptó (ver la [conclusión](#conclusión-del-experimento)). Se deja documentado como análisis complementario.
+
+Se probaron dos técnicas para atacar los fallos de la sección anterior. Los scripts están en `experimentos/` y necesitan una dependencia extra (`pip install sahi`):
 
 | Script | Qué hace |
 |---|---|
