@@ -77,6 +77,7 @@ pip install -r requirements.txt
 ├── resultados/               # Salida de inference.py
 │   ├── *_pred.jpg            #   imágenes anotadas con OpenCV
 │   └── detecciones.csv       #   clase, confianza y caja de cada detección
+├── experimentos/             # SAHI y XAI (EigenCAM): scripts y resultados
 └── entrenamiento/            # Material del Avance 3
     ├── entrenar.py           #   lanzador de Ultralytics (desactiva MIOpen en GPUs AMD)
     ├── preparar_dataset.py   #   genera data.yaml y cuenta instancias por clase
@@ -156,6 +157,103 @@ Las imágenes de `datos_prueba/` se capturaron después del entrenamiento y **no
 - **Hay pocas detecciones cuando las plantas están juntas.** Varios cultivos pegados en un mismo bloque de tierra suelen terminar en una sola caja, o en ninguna.
 
 **Cómo se podría mejorar:** agregar al dataset capturas de noche y de cultivos lejanos, conseguir más ejemplos de `trigo_inicial` y `trigo_listo` (las clases con menos datos), y subir la *augmentation* de brillo (`hsv_v`) manteniendo `hsv_h=0`, para no cambiar el tono, que es lo que distingue las etapas.
+
+## Experimento: SAHI y XAI (rama `experimento-sahi-xai`)
+
+Se probaron dos técnicas para atacar los fallos de la sección anterior. Los scripts están en `experimentos/`:
+
+| Script | Qué hace |
+|---|---|
+| `evaluar_sahi.py` | Compara inferencia estándar vs. SAHI sobre el **test del dataset** (17 imágenes con etiquetas reales). Escribe `resultados_eval_sahi.csv`. |
+| `sahi_inferencia.py` | Aplica SAHI a las capturas nuevas de 2560×1440 y guarda el resultado en `resultados_sahi/`. |
+| `xai_eigencam.py` | Calcula mapas de calor EigenCAM (XAI) sobre las capturas nuevas y los guarda en `resultados_xai/`. |
+
+```bash
+pip install sahi
+python experimentos/evaluar_sahi.py --dataset ruta/al/dataset   # necesita el dataset de Roboflow
+python experimentos/sahi_inferencia.py
+python experimentos/xai_eigencam.py
+```
+
+### SAHI (Slicing Aided Hyper Inference)
+
+SAHI corta la imagen en ventanas solapadas (20 %), predice cada ventana por separado y fusiona las cajas con las de la predicción de la imagen completa (GREEDYNMM).
+Así los objetos pequeños se ven más grandes. La idea era recuperar el huerto lejano que la inferencia normal no detectaba.
+
+**Test del dataset (imágenes de 640×640).** P/R a conf 0.25 con IoU ≥ 0.5 y la misma clase; mAP con conf 0.01.
+
+| Método | P | R | F1 | TP | FP | FN | mAP50 | mAP50-95 | s/imagen |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Estándar (640)** | **0.749** | **0.645** | **0.693** | 209 | **70** | 115 | **0.650** | **0.287** | **0.13** |
+| SAHI corte 320 | 0.569 | 0.627 | 0.596 | 203 | 154 | 121 | 0.568 | 0.225 | 0.36 |
+| SAHI corte 320, fusión agnóstica | 0.631 | 0.580 | 0.605 | 188 | 110 | 136 | 0.561 | 0.223 | 0.30 |
+| SAHI corte 480 | 0.656 | 0.630 | 0.643 | 204 | 107 | 120 | 0.636 | 0.257 | 0.17 |
+| SAHI corte 480, fusión agnóstica | 0.691 | 0.602 | 0.644 | 195 | 87 | 129 | 0.606 | 0.249 | 0.18 |
+
+*La fila estándar reproduce exactamente los TP/FP/FN del Avance 3. El mAP sale algo menor que el de `yolo val` (0.665) porque se calcula con conf ≥ 0.01 en vez de 0.001.*
+
+**En el test, SAHI no mejora: empeora todas las métricas.** Hay tres razones:
+
+- Las imágenes del test ya están reducidas a 640 px, así que cortarlas no agrega detalle, solo agranda píxeles.
+- Al cortar, una planta puede quedar partida entre dos ventanas, y cada mitad genera una caja propia: los FP pasan de 70 a 107–154.
+- El modelo se entrenó con cuadros completos. En un recorte ampliado, los cultivos tienen un tamaño que el modelo casi no vio al entrenar.
+
+**Capturas nuevas de alta resolución (2560×1440, corte 640, conf 0.25).** Aquí el resultado es distinto:
+
+| Imagen | Detecciones estándar | Detecciones SAHI |
+|---|---:|---:|
+| `11.45.28` | 5 | 13 |
+| `11.46.09` | 4 | 13 |
+| `11.46.18` | **0** | **7** |
+| `11.46.42` | 2 | 11 |
+| `11.46.47` | 1 | 9 |
+| `control_otro_juego` | 0 | 0 |
+
+| Estándar: 0 detecciones | SAHI: encuentra el huerto lejano |
+|---|---|
+| ![estandar](resultados/2026-11-16_11.46.18_pred.jpg) | ![sahi](experimentos/resultados_sahi/2026-11-16_11.46.18_sahi.jpg) |
+
+- **Mejora (recall).**
+  - Recupera el huerto del fondo de `11.46.18`, con `trigo_listo` 0.51 y `bayas_listo` 0.60 en el arbusto de bayas.
+  - Detecta los arbustos de bayas con fruto rojo de `11.46.42` y `11.46.47` (`bayas_listo` hasta 0.73), que antes no aparecían.
+  - Por primera vez detecta `zanahoria_listo` (0.47–0.76).
+  - La imagen de control sigue en 0.
+- **Empeora (precisión).**
+  - El pasto seco de la sabana del fondo sale como `trigo_listo` (0.32–0.53).
+  - El follaje y las raíces de los árboles salen como `bayas_inicial` (¡0.82!), `trigo_inicial` o `papa_crecimiento`.
+  - La misma planta recibe dos clases a la vez (por ejemplo `zanahoria_inicial` + `trigo_inicial`). Con `--agnostico` se fusionan esas cajas.
+
+**Conclusión SAHI:** sirve cuando la imagen original tiene **mucha más resolución que la de entrada del modelo** y los objetos son pequeños.
+No sirve para imágenes que ya son de 640 px como las del dataset. En la práctica cambia precisión por recall. Para que valga la pena habría que acompañarlo de un umbral de confianza más alto (≈0.5) y, sobre todo, **entrenar con recortes** (*slicing* también en el entrenamiento), para que el modelo vea cultivos a esa escala y aprenda a rechazar pasto y follaje.
+
+### XAI: EigenCAM
+
+XAI no cambia las métricas: sirve para **explicar** las decisiones del modelo.
+
+EigenCAM toma las activaciones de las tres salidas del cuello de YOLOv8 (capas 15, 18 y 21, que alimentan la cabeza de detección) y proyecta su componente principal como mapa de calor. Rojo indica la zona que más activa al modelo; azul, la que ignora.
+EigenCAM no depende de la clase: muestra qué zonas le "llaman la atención" al modelo en general, no por qué eligió una clase concreta.
+
+| Huerto lejano (`11.46.18`): 0 detecciones | Imagen diurna del test: 41 detecciones |
+|---|---|
+| ![xai lejos](experimentos/resultados_xai/2026-11-16_11.46.18_eigencam.jpg) | ![xai test](experimentos/resultados_xai/test_diurno_eigencam.jpg) |
+
+Lo que muestran los mapas:
+
+- **El modelo sí ve el huerto lejano.** En `11.46.18`, la zona de máxima activación es justamente la hilera de cultivos del fondo, aunque no haya ninguna detección.
+  Eso confirma que el fallo es de **escala/resolución** (las cajas no alcanzan el umbral), no de que el modelo no reconozca los cultivos. Es la justificación de SAHI, y coincide con que SAHI sí los encuentra.
+- **De noche se distrae con el fondo.** En `11.46.09` el trigo cercano casi no activa el mapa, mientras que el follaje de los árboles y el horizonte sí.
+  Explica las confianzas bajas (≤ 0.71) y por qué SAHI genera falsos positivos justo sobre árboles y raíces: ya eran zonas que activaban al modelo.
+- **De día se concentra en los cultivos.** En la imagen de test diurna, la activación se concentra en las hileras de cultivos y el resto queda en azul. El contraste con la noche muestra que el problema es de **dominio (iluminación)**, no de arquitectura.
+- En la imagen de control hay activación difusa en árboles y pasto, pero nada llega a ser una detección.
+
+### Conclusión del experimento
+
+| Técnica | ¿Mejora los resultados? |
+|---|---|
+| SAHI | **En el test (640 px): no.** F1 baja de 0.693 a 0.60–0.64 y mAP50 de 0.650 a 0.57–0.64. **En capturas de alta resolución: sí en recall** (detecta el huerto lejano, bayas y zanahorias listas), pero con más falsos positivos. |
+| XAI (EigenCAM) | No cambia las métricas (no es su objetivo). Sí permitió diagnosticar que los fallos vienen de la **escala** y de la **iluminación nocturna**. |
+
+El pipeline principal (`inference.py`) se mantiene con inferencia estándar. La mejora con más potencial es reentrenar con capturas nocturnas y con recortes de cultivos lejanos.
 
 ## Entrenamiento (Avance 3)
 
