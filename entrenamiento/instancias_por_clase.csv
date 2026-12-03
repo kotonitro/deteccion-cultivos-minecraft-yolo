@@ -1,0 +1,14 @@
+id,clase,train,valid,test,total
+0,bayas_crecimiento,126,11,18,155
+1,bayas_inicial,363,35,33,431
+2,bayas_listo,243,13,26,282
+3,papa_crecimiento,690,49,52,791
+4,papa_inicial,489,23,31,543
+5,papa_listo,183,20,12,215
+6,trigo_crecimiento,537,29,35,601
+7,trigo_inicial,183,3,7,193
+8,trigo_listo,129,2,8,139
+9,zanahoria_crecimiento,633,47,39,719
+10,zanahoria_inicial,492,30,35,557
+11,zanahoria_listo,261,37,28,326
+,TOTAL,4329,299,324,4952

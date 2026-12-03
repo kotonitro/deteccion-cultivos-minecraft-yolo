@@ -1,0 +1,14 @@
+id,clase,GT,TP,FP,FN,precision,recall
+0,bayas_crecimiento,18,13,3,5,0.8125,0.7222
+1,bayas_inicial,33,28,7,5,0.8000,0.8485
+2,bayas_listo,26,19,4,7,0.8261,0.7308
+3,papa_crecimiento,52,33,18,19,0.6471,0.6346
+4,papa_inicial,31,21,5,10,0.8077,0.6774
+5,papa_listo,12,8,1,4,0.8889,0.6667
+6,trigo_crecimiento,35,17,8,18,0.6800,0.4857
+7,trigo_inicial,7,0,3,7,0.0000,0.0000
+8,trigo_listo,8,1,0,7,1.0000,0.1250
+9,zanahoria_crecimiento,39,25,14,14,0.6410,0.6410
+10,zanahoria_inicial,35,23,2,12,0.9200,0.6571
+11,zanahoria_listo,28,21,5,7,0.8077,0.7500
+,TOTAL,324,209,70,115,0.7491,0.6451

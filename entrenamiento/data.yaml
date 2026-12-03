@@ -1,0 +1,18 @@
+path: ../../dataset  # dataset exportado de Roboflow (no incluido en el repo)
+train: train/images
+val: valid/images
+test: test/images
+nc: 12
+names:
+  0: bayas_crecimiento
+  1: bayas_inicial
+  2: bayas_listo
+  3: papa_crecimiento
+  4: papa_inicial
+  5: papa_listo
+  6: trigo_crecimiento
+  7: trigo_inicial
+  8: trigo_listo
+  9: zanahoria_crecimiento
+  10: zanahoria_inicial
+  11: zanahoria_listo
