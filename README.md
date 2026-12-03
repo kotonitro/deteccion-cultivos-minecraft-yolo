@@ -2,6 +2,11 @@
 
 Proyecto final del Taller de Introducción a Visión por Computadora (Universidad del Bío-Bío).
 
+**Integrantes:**
+
+- Matias Muñoz ([kotonitro](https://github.com/kotonitro))
+- Jose Hormazabal ([jose-hf](https://github.com/jose-hf))
+
 ## Descripción del proyecto
 
 Un modelo de detección de objetos que localiza cultivos en capturas de Minecraft e identifica **en qué etapa de crecimiento está cada uno**.
